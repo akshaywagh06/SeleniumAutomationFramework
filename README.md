@@ -1292,3 +1292,487 @@ for (WebElement option : options) {
 ```
 
 ---
+## Dynamic Pagination in Selenium
+
+### 1. Theory
+
+- Pagination splits records across multiple pages. In dynamic pagination, the total number of pages can change when records are added, removed, or filtered.
+- Read the total page count from the UI when available. If the UI only shows a **Next** button, continue until it is disabled.
+- After clicking **Next**, wait for the new page’s records to load before reading them.
+
+### 2. Syntax
+
+```java
+int totalPages = Integer.parseInt(driver.findElement(totalPagesLocator).getText().trim());
+
+List<WebElement> rows = driver.findElements(rowLocator);
+int recordsOnPage = rows.size();
+
+driver.findElement(nextButtonLocator).click();
+
+// Use this wait when the table replaces its rows after navigation.
+wait.until(ExpectedConditions.stalenessOf(rows.get(0)));
+```
+
+### 3. Example
+
+```java
+
+            WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(10));
+            driver.get("https://example.com/orders"); // Replace with your test page URL.
+
+            By orderRows = By.cssSelector("#orders tbody tr");
+            By nextButton = By.id("next-page");
+
+            // Read the total number of pages displayed on the orders page.
+            int totalPages = Integer.parseInt(wait.until(
+                    ExpectedConditions.visibilityOfElementLocated(By.id("total-pages")))
+                    .getText().trim());
+
+            int totalRecords = 0;
+
+            for (int page = 1; page <= totalPages; page++) {
+                // Read and count all order records on the current page.
+                List<WebElement> rows = wait.until(
+                        ExpectedConditions.visibilityOfAllElementsLocatedBy(orderRows));
+
+                for (WebElement row : rows) {
+                    System.out.println(row.getText());
+                }
+                totalRecords += rows.size();
+
+                if (page < totalPages) {
+                    driver.findElement(nextButton).click();
+
+                    // This table replaces its rows after navigation. Wait for the old row to detach.
+                    wait.until(ExpectedConditions.stalenessOf(rows.get(0)));
+                }
+            }
+
+            System.out.println("Total records across all pages: " + totalRecords);
+```
+
+## JavaScriptExecutor in Selenium
+
+### 1. Theory
+
+- `JavascriptExecutor` is a Selenium interface that lets Java code run JavaScript in the browser.
+- Use it when a test specifically needs to interact with the DOM. For normal user flows, prefer `click()` and `sendKeys()` because JavaScript can bypass Selenium’s visibility and interactability checks.
+
+### 2. Syntax
+
+```java
+JavascriptExecutor js = (JavascriptExecutor) driver;
+
+js.executeScript("arguments[0].click();", button);
+js.executeScript("arguments[0].setattribute('Value','Akshay')",Element);
+```
+
+### 3. Real-World Scenario
+
+```java
+
+   		     WebDriver driver = new ChromeDriver();
+
+            // Open a test page with a search field and a Search button.
+            driver.get("https://example.com/products"); // Replace with your test page URL.
+
+            WebElement searchInput = driver.findElement(By.id("search"));
+            WebElement searchButton = driver.findElement(By.id("search-button"));
+
+            JavascriptExecutor js = (JavascriptExecutor) driver;
+
+            // Set the search text. arguments[0] is the input and arguments[1] is the text.
+            // Fire the input event so the page can react to the new value.
+            js.executeScript("arguments[0].setattribute('Value','Akshay'),inputbox);
+
+            // Click the Search button using JavaScript.
+            js.executeScript("arguments[0].click();", searchButton);
+
+```
+
+
+## Scrolling in Selenium Using JavaScriptExecutor
+
+### 1. Theory
+
+`JavascriptExecutor` lets Selenium run JavaScript in the browser. Use it when a test needs to scroll to a specific position, bring an element into view, or reach the top or bottom of a page.
+
+### 2. Syntax
+
+```java
+JavascriptExecutor js = (JavascriptExecutor) driver;
+
+// Scroll down by 500 pixels from the current position. Use -500 to scroll up.
+js.executeScript("window.scrollBy(0, 500);");
+
+// Bring the element into view and align it near the center of the viewport.
+js.executeScript("arguments[0].scrollIntoView()", element);
+
+// Scroll to the bottom of the page.
+js.executeScript("window.scrollTo(0, document.scrollingElement.scrollHeight);");
+
+// Return to the top of the page.
+js.executeScript("window.scrollTo(0, 0);");
+```
+
+### 3. Example
+
+```java
+	        WebDriver driver = new ChromeDriver();
+            // Replace the URL and element ID with those from your test page.
+            driver.get("https://example.com/products");
+
+            JavascriptExecutor js = (JavascriptExecutor) driver;
+
+            // Save the starting vertical position so we can return to it later.
+            Number initialPosition = (Number) js.executeScript("return window.scrollY;");
+
+            // Scroll down 500 pixels to view more of the product page.
+            js.executeScript("window.scrollBy(0, 500);");
+
+            // Bring the reviews section into view.
+            WebElement reviews = driver.findElement(By.id("reviews"));
+            js.executeScript("arguments[0].scrollIntoView();", reviews);
+
+            // Scroll to the bottom to reach the footer.
+            js.executeScript("window.scrollTo(0, document.scrollingElement.scrollHeight);");
+
+            // Return to the saved vertical position.
+            js.executeScript("window.scrollTo(0, arguments[0]);", initialPosition);
+        
+```
+## Zoom In and Out Using JavaScriptExecutor
+
+### 1. Theory
+
+Use `JavascriptExecutor` to set the CSS `zoom` property and resize page content during a layout test. `125%` zooms in, `80%` zooms out, and `100%` returns the content to its normal size. This changes the page content while the browser's own zoom setting stays the same.
+
+### 2. Syntax
+
+```java
+JavascriptExecutor js = (JavascriptExecutor) driver;
+
+js.executeScript("document.body.style.zoom = '125%';"); // Zoom in
+js.executeScript("document.body.style.zoom = '80%';");  // Zoom out
+js.executeScript("document.body.style.zoom = '100%';"); // Reset
+```
+
+### 3. Example
+
+```java
+
+       	  WebDriver driver = new ChromeDriver();
+
+            driver.get("https://example.com/checkout");
+            JavascriptExecutor js = (JavascriptExecutor) driver;
+           
+            // Zoom in and check whether Selenium considers the button displayed.
+            js.executeScript("document.body.style.zoom = '125%';");
+ 
+            // Zoom out and check the same button again.
+            js.executeScript("document.body.style.zoom = '80%';");
+            
+            // Return the page to normal size.
+            js.executeScript("document.body.style.zoom = '100%';");
+        
+```
+
+## Uploading Single and Multiple Files in Selenium
+
+### 1. Theory
+
+- Selenium selects files by passing their **absolute paths** to an HTML `<input type="file">` using `sendKeys()`. This skips the operating system’s file picker.
+- To select multiple files in one call, the input must have the `multiple` attribute. Separate the file paths with `\n`.
+- Selecting files fills the input. If the page has an **Upload** button, click it to submit the selected files.
+
+### 2. Syntax
+
+```java
+WebElement fileInput = driver.findElement(By.cssSelector("input[type='file']"));
+
+// Select one file.
+fileInput.sendKeys("C:\\TestFiles\\invoice.pdf");
+
+// Select multiple files in a single call.
+fileInput.sendKeys("C:\\TestFiles\\invoice.pdf\nC:\\TestFiles\\receipt.pdf");
+```
+
+### 3. Real-World Scenario
+
+```java
+
+WebDriver driver = new ChromeDriver();
+
+// Open a test page where users attach documents 
+driver.get("https://example.com/expense-claim"); // Replace with your test URL.
+
+// Locate the file input that supports multiple attachments.
+WebElement attachments = driver.findElement(
+        By.cssSelector("input[type='file'][multiple]"));
+
+// Select the invoice and receipt. Use absolute paths to files on your machine.
+String invoice = "C:\\TestFiles\\invoice.pdf";
+String receipt = "C:\\TestFiles\\receipt.pdf";
+attachments.sendKeys(invoice + "\n" + receipt);
+
+// Submit both selected files.
+driver.findElement(By.id("upload-button")).click();
+       
+```
+## Capturing Screenshots in Selenium
+
+### 1. Theory
+
+Screenshots help you see what was on the page when a test failed.
+
+| Screenshot type | What it captures | When to use it |
+| --- | --- | --- |
+| Viewport | The visible part of the page | Capture what the user sees before scrolling |
+| Full page | The entire page, including content below the visible area | Review a long page, including its footer |
+| Specific area | A rectangular region cropped from a screenshot | Capture only part of a banner, chart, or table |
+| WebElement | A located element, including a section that wraps multiple elements | Capture a form, button, or error message |
+
+### Syntax
+
+```java
+TakesScreenshot SS = (TakesScreenshot) driver;
+
+// Way 1: renameTo() returns true on success and false on failure.
+File source1 = SS.getScreenshotAs(OutputType.FILE);
+File destination1 = new File("homepage-rename.png");
+boolean saved = source1.renameTo(destination1);
+System.out.println("Saved using renameTo(): " + saved);
+
+// Way 2: Files.move() throws IOException if the move fails.
+// REPLACE_EXISTING overwrites a file with the same name.
+File source2 = ss.getScreenshotAs(OutputType.FILE);
+File destination2 = new File("homepage-move.png");
+Files.move(source2.toPath(), destination2.toPath(),
+        StandardCopyOption.REPLACE_EXISTING);
+```
+
+### example --
+
+```java
+// 1. Capture the full page, including content below the viewport.
+File source = driver.getFullPageScreenshotAs(OutputType.FILE);
+File destination = new File("full-page.png");
+boolean fullPageSaved = source.renameTo(destination);
+
+// 2. Crop a specific area from the viewport using x, y, width, and height.
+File viewport = driver.getScreenshotAs(OutputType.FILE);
+BufferedImage image = ImageIO.read(viewport);
+BufferedImage area = image.getSubimage(0, 0, 200, 100);
+
+// Write the cropped image to a temporary file before moving it.
+source = File.createTempFile("screenshot-area-", ".png");
+ImageIO.write(area, "png", source);
+destination = new File("specific-area.png");
+boolean areaSaved = source.renameTo(destination);
+
+// 3. Capture a single WebElement.
+WebElement heading = driver.findElement(By.tagName("h1"));
+source = heading.getScreenshotAs(OutputType.FILE);
+destination = new File("heading.png");
+boolean elementSaved = source.renameTo(destination);
+
+// renameTo() returns true when the file is moved successfully.
+System.out.println("Full page saved: " + fullPageSaved);
+System.out.println("Specific area saved: " + areaSaved);
+System.out.println("WebElement saved: " + elementSaved);
+```
+
+## Browser options
+
+
+## Browser Options in Selenium
+
+### 1. Options Classes
+
+Options classes configure a browser **before** Selenium starts it. Use them to set startup arguments, browser preferences, and session capabilities.
+
+| Browser | Options class | Driver initialization |
+| --- | --- | --- |
+| Chrome | `ChromeOptions` | `new ChromeDriver(chromeOptions)` |
+| Edge | `EdgeOptions` | `new EdgeDriver(edgeOptions)` |
+| Firefox | `FirefoxOptions` | `new FirefoxDriver(firefoxOptions)` |
+
+```java
+ChromeOptions options = new ChromeOptions();
+options.addArguments("--start-maximized");
+WebDriver driver = new ChromeDriver(options);
+```
+
+### 2. Headless Testing
+
+Headless mode runs the browser without a visible window. It is useful for running smoke and regression tests in CI pipelines such as Jenkins.
+
+- **Advantages** — Runs on machines without a desktop and supports unattended test execution. Selenium can still capture screenshots.
+- **Disadvantages** — You cannot watch the test as it runs. Set a consistent window size so your app loads the intended responsive layout.
+
+```java
+// Chrome
+ChromeOptions chromeOptions = new ChromeOptions();
+chromeOptions.addArguments("--headless");
+
+// Edge
+EdgeOptions edgeOptions = new EdgeOptions();
+edgeOptions.addArguments("--headless");
+
+// Firefox
+FirefoxOptions firefoxOptions = new FirefoxOptions();
+firefoxOptions.addArguments("-headless");
+```
+
+### 3. Handling SSL/TLS Certificate Warnings
+
+A browser can show a warning when an HTTPS site uses a self-signed, expired, or otherwise untrusted certificate. For a trusted test environment, set `acceptInsecureCerts` before creating the driver. The setting applies to the entire browser session and is available on all three options classes.
+
+```java
+ChromeOptions options = new ChromeOptions();
+options.setAcceptInsecureCerts(true);
+
+WebDriver driver = new ChromeDriver(options);
+```
+
+### 4. Hiding the Chrome Automation Banner
+
+Exclude ChromeDriver’s `enable-automation` startup switch to suppress the **Chrome is being controlled by automated test software** banner in a visible test window.
+
+```java
+ChromeOptions options = new ChromeOptions();
+options.setExperimentalOption("excludeSwitches", List.of("enable-automation"));
+
+WebDriver driver = new ChromeDriver(options);
+```
+
+### 5. Incognito Mode
+
+Use `--incognito` to open Chrome in a private browsing session. This is useful when testing first-time visitor flows without existing sign-in cookies.
+
+```java
+ChromeOptions options = new ChromeOptions();
+options.addArguments("--incognito");
+
+WebDriver driver = new ChromeDriver(options);
+```
+
+### 6. Real-World Scenario
+
+```java
+
+        ChromeOptions options = new ChromeOptions();
+
+        // Run a login smoke test in CI using a consistent desktop window size.
+        options.addArguments("--headless", "--window-size=1920,1080");
+
+        // Start a private session to test the first-time login flow.
+        options.addArguments("--incognito");
+
+        // Accept the self-signed certificate used by this trusted test environment.
+        options.setAcceptInsecureCerts(true);
+
+        WebDriver driver = new ChromeDriver(options);
+        
+            // Replace this URL with your staging login page.
+            driver.get("https://staging.example.com/login");
+            System.out.println(driver.getTitle());
+        
+```
+## Loading a Chrome Extension in Selenium  Enable the entension in run time
+
+### 1. Theory
+
+Use `ChromeOptions.addExtensions()` when a test needs a Chrome extension. Pass the extension’s `.crx` file to `ChromeOptions` before creating the driver. ChromeDriver loads the extension when the browser starts.
+
+#### One-Time Manual Setup
+
+1. Install a trusted CRX extractor or downloader in your regular Chrome browser.
+2. Manually install the extension you want to use in your test.
+3. Use the extractor or downloader to save the target extension as a `.crx` file.  // download the CRX extension for the file
+4. Pass the absolute path of the `.crx` file to `ChromeOptions` in your Selenium script.
+
+### 2. Syntax
+
+```java
+ChromeOptions options = new ChromeOptions();
+options.addExtensions(new File("C:\\TestExtensions\\my-extension.crx"));
+
+WebDriver driver = new ChromeDriver(options);
+```
+
+### 3. Real-World Scenario
+
+```java
+
+        // Use your team's QA extension to test an internal dashboard.
+        File extension = new File("C:\\TestExtensions\\qa-helper.crx");
+
+        // Add the extension before starting Chrome.
+        ChromeOptions options = new ChromeOptions();
+        options.addExtensions(extension);
+
+        WebDriver driver = new ChromeDriver(options);
+    
+            // Replace this URL with the dashboard that uses the extension.
+            driver.get("https://example.com/dashboard");
+        
+```
+
+
+## Checking Broken Links in Selenium
+
+### 1. Theory
+
+A **broken link** points to a page or resource that cannot be reached. For example, `404 Not Found` means the destination is missing.
+
+Use Selenium to get the link URL, then use `HttpURLConnection` to send a request and check the response code. Use `>= 400` to flag HTTP errors. A `403` can mean access is denied, and a `500` means the server failed to respond successfully.
+
+### 2. Syntax
+
+```java
+HttpURLConnection connection =
+        (HttpURLConnection) URI.create(url).toURL().openConnection();
+
+connection.connect();
+int statusCode = connection.getResponseCode();
+connection.disconnect();
+```
+
+### 3. Real-World Scenario
+
+```java
+// Check links on a public page, such as the Help or Contact page.
+for (WebElement link : driver.findElements(By.cssSelector("a[href]"))) {
+    String url = link.getAttribute("href");
+
+    // Check only HTTP and HTTPS links.
+    if (url == null || (!url.startsWith("http://") && !url.startsWith("https://"))) {
+        continue;
+    }
+
+    HttpURLConnection connection =
+            (HttpURLConnection) URI.create(url).toURL().openConnection();
+
+    try {
+        // Connect to the link and read the HTTP status code.
+        connection.setConnectTimeout(5000);
+        connection.setReadTimeout(5000);
+        connection.connect();
+        int statusCode = connection.getResponseCode();
+
+        // Flag HTTP errors, including 404.
+        if (statusCode >= 400) {
+            System.out.println("Link error (" + statusCode + "): " + url);
+        } else {
+            System.out.println("No HTTP error (" + statusCode + "): " + url);
+        }
+    } catch (IOException e) {
+        // Report connection failures and continue with the next link.
+        System.out.println("Could not connect: " + url);
+    } finally {
+        connection.disconnect();
+    }
+}
+```
